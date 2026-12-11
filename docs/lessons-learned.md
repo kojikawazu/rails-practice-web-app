@@ -21,6 +21,38 @@
 
 -->
 
+## 2026-12-12 Chrome 158 で Capybara 3.40.0 の reset! が失敗し、main の CI が赤いまま Dependabot の PR が溜まっていた
+
+### 概要
+
+CI の Chrome が 158 に上がり、fullstack の `:js` system spec が全件 `invalid argument: * is not a valid URL` で落ちるようになっていた。main への push が無い間は気づかず、Dependabot の PR の CI でだけ失敗が出ていた。当初は「npm ツールだけの PR なので不安定なテストだろう」と見て、エラー内容を確かめずに流していた。
+
+### 詳細
+
+- 何が起きたか: Dependabot の cross-spawn 更新（#177）で `System (:js, headless Chrome)` が失敗した。PR の変更は `package-lock.json` だけだったため、エラーメッセージを確かめないまま「不安定なテストの可能性が高い」と伝えていた。#181 の作業中に手元（Chrome 159）でも 7 件すべて失敗した。最初に selenium-webdriver を 4.41.0 から 4.55.0 に上げたが直らず、その更新は PR から外した。main の push CI は 10/30 以降一度も動いていなかったので、Chrome の更新後に main が壊れていたことに誰も気づいていなかった。
+- なぜ起きたか（根本原因）: Capybara 3.40.0 の `ChromeDriver#reset!` は、例ごとのセッションリセットの最後に CDP の `Storage.clearDataForOrigin` を `origin: "*"` で呼ぶ。Chrome 158 以降はこの `*` を URL として拒否する。upstream は master で直っているが（teamcapybara/capybara#2865）、gem は 3.40.0 のまま出ていない。失敗はアプリの変更ではなく、CI ランナーのブラウザが更新されたことで起きた。selenium-webdriver を疑ったのは、chromedriver のスタックしか見ておらず、`-b` で Ruby 側のバックトレース（`capybara/.../chrome_driver.rb:54:in 'reset!'`）を見ていなかったため。
+- 教訓 / 次からどうする:
+  - 変更と関係のないジョブが PR で落ちたら、「不安定なテスト」と判断する前にエラーメッセージを読む。同じメッセージが別の PR や手元でも出るなら、main 自体が壊れている。main の直近の push CI がいつ・どの環境で通ったかを確かめる。
+  - 依存を上げて直そうとする前に、`rspec -b` でフルバックトレースを出し、例外を投げている gem のフレームを特定してから、その gem の upstream の issue を検索する。
+  - 未リリースの upstream 修正を取り込むときは、`spec/support` で prepend し、gem のバージョンが変わったら読み込み時に失敗させて削除を強制する。パッチが黙って効かない場合に備え、効果を確かめる spec を置き、パッチを外す・弱めると赤になることを確かめる。
+- 関連: #179 / PR #180、#177、`rails-task-fullstack-web-app/spec/support/capybara_chrome_reset_patch.rb`、`rails-task-fullstack-web-app/spec/system/session_reset_js_spec.rb`、`.claude/rules/testing.md`（「検出の確かめ方」）
+
+## 2026-12-12 Dependabot のアラートを全部直せば CI の bundler-audit が通ると見積もり、作業範囲を読み違えた
+
+### 概要
+
+Dependabot アラートを解消して CI の `Lint & Security` を通す作業で、「アラートが出ている gem を上げれば CI も通る」と見積もって計画を出した。実際には、bundler-audit は Dependabot に出ていない gem（image_processing・puma・net-ssh）も検出し、最新版に上げた Brakeman は Ruby 本体の CVE も検出した。作業範囲は Ruby の更新まで広がった。
+
+### 詳細
+
+- 何が起きたか: #178 で Rails 8.1.4.1 ほか、アラートが出ている gem を `bundle update --conservative` で上げた。ところが `bin/bundler-audit check` では、image_processing（critical の RCE）・puma・net-ssh がまだ残っていた。さらに、CI と同じ `bin/brakeman --exit-on-warn` は、Brakeman 本体が最新でないと exit 5 で落ちる（`--ensure-latest`）。8.1.1 に上げると、今度は Ruby 3.3.11 の CVE-2026-132825 を検出して exit 3 になった。image_processing は 2.0 で `mini_magick` が任意依存になっていて、Gemfile への明示も要った。
+- なぜ起きたか（根本原因）: Dependabot のアラートは GitHub Advisory Database を、bundler-audit は ruby-advisory-db を参照していて、収録されているアドバイザリが同じではない。Brakeman の `--ensure-latest` で本体を上げると、新しい検出ルールもすぐに効く。CI の合否を決めるのは CI が実行するコマンドの結果なのに、Dependabot のアラート一覧だけで範囲を見積もっていた。
+- 教訓 / 次からどうする:
+  - 「この更新で CI が通る」と伝える前に、CI と同じコマンド（`bin/bundler-audit check --update`、`bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error`）を手元で回して、残る指摘をすべて洗い出してから範囲を見積もる。Dependabot のアラート一覧は、作業範囲の下限として扱う。
+  - メジャー更新を伴う gem（今回の image_processing 2.x）は、CHANGELOG の破壊的変更を読み、その gem をアプリが実際に使っているかを確かめる。使っていなければ削除する（API 版から image_processing を外した）。使っているなら、既存の spec が実際の処理まで通っているかを確かめる。今回の spec は variant の URL だけを見ていたので、`variant(...).processed` を手元で直接実行して確かめた。
+  - 作業中に範囲が広がったら、その時点で issue の本文を実態に合わせて書き直す。
+- 関連: #178 / PR #181、#176、`.claude/rules/static-analysis.md`（「CI で必須にする」）、`docs/06-security-specification.md`（依存 gem・コードの脆弱性検査）
+
 ## 2026-10-12 create_or_find_by! で競合を吸収するつもりが、モデルの uniqueness 検証で 500 になる実装だった
 
 ### 概要
