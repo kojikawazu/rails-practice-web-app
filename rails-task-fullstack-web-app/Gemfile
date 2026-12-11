@@ -38,7 +38,11 @@ gem "kamal", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+# 2.0 から mini_magick / ruby-vips は任意依存になったため、variant_processor（config/application.rb で
+# :mini_magick を指定）が使う mini_magick を明示する。書かないと Gemfile.lock から外れ、
+# サムネイル生成が実行時に LoadError になる。
+gem "image_processing", "~> 2.3"
+gem "mini_magick", "~> 5.3"
 
 # S3 互換ストレージ（MinIO）を Active Storage のバックエンドに使う
 gem "aws-sdk-s3", require: false

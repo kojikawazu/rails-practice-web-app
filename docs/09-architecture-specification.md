@@ -57,6 +57,7 @@ APIクライアント → Rails（Router → Controller → Service → Model（
 | データベース | PostgreSQL 16（Docker コンテナ） |
 | ORM | ActiveRecord（Rails 標準。DB アダプタは `pg`） |
 | オブジェクトストレージ | MinIO（S3 互換。フルスタック版の Active Storage バックエンド） |
+| 画像処理 | image_processing 2.x + mini_magick（ImageMagick）。フルスタック版の Active Storage variant（サムネイル）のみで使う。image_processing 2.0 から mini_magick は任意依存になったため Gemfile に明示している。API 版は画像を扱わないため入れていない |
 | コンテナ | Docker / Docker Compose |
 | テスト | RSpec, FactoryBot, Shoulda Matchers |
 | 認証 | has_secure_password（bcrypt） |
