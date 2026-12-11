@@ -1,8 +1,8 @@
 # Rails Task Web App
 
 [![CI](https://github.com/kojikawazu/rails-practice-web-app/actions/workflows/ci.yml/badge.svg)](https://github.com/kojikawazu/rails-practice-web-app/actions/workflows/ci.yml)
-![Ruby](https://img.shields.io/badge/Ruby-3.3.11-CC342D?logo=ruby&logoColor=white)
-![Rails](https://img.shields.io/badge/Rails-8.1.4-CC0000?logo=rubyonrails&logoColor=white)
+![Ruby](https://img.shields.io/badge/Ruby-3.3.14-CC342D?logo=ruby&logoColor=white)
+![Rails](https://img.shields.io/badge/Rails-8.1.4.1-CC0000?logo=rubyonrails&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > タスク管理ドメインを **フルスタック / API モードの 2 構成**で実装した Rails 学習用プロジェクト。同じドメインを 2 通りで作り、その**差分**から Rails の規約と API 設計を体感することが目的です。
@@ -78,8 +78,8 @@
 
 | カテゴリ | 技術 |
 |---|---|
-| 言語 | Ruby 3.3.11 |
-| フレームワーク | Ruby on Rails 8.1.4 |
+| 言語 | Ruby 3.3.14 |
+| フレームワーク | Ruby on Rails 8.1.4.1 |
 | データベース | PostgreSQL 16（Docker） |
 | ORM | ActiveRecord（Rails 標準。DB アダプタは `pg`） |
 | 画像ストレージ | Active Storage + MinIO（S3 互換 / Docker） |
@@ -96,11 +96,11 @@ clone 後、以下で両アプリを起動できます（`make` ショートカ�
 
 | 必要なもの | 備考 / インストール例 |
 |---|---|
-| Ruby 3.3.11 | rbenv 推奨: `rbenv install 3.3.11`（`.ruby-version` で固定） |
+| Ruby 3.3.14 | rbenv 推奨: `rbenv install 3.3.14`（`.ruby-version` で固定） |
 | Bundler | `gem install bundler` |
 | Docker / Docker Compose | PostgreSQL・MinIO の起動、`make actionlint`（workflow の検査）に使用 |
 | Git | — |
-| ImageMagick または libvips | 画像サムネイル生成用: `brew install imagemagick` |
+| ImageMagick | フルスタック版の画像サムネイル生成用（`mini_magick` 経由）: `brew install imagemagick` |
 | Node.js 22 以上 | `make lint-md` / `make lint-md-fix` / `make lint-links` のみで使用（markdownlint・remark-validate-links をルートの `package.json` で固定）。Rails アプリ本体は Node に依存しない |
 
 ### 起動手順
