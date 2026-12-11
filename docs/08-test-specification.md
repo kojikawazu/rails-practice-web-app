@@ -89,6 +89,7 @@ RSpec の実行中に警告・非推奨警告が出たら、テストが全件�
 | System spec | 削除確認（`:js`） | `turbo_confirm` ダイアログの承認/キャンセル挙動 |
 | System spec | 一覧の行クリック（`:js`） | 行クリックで詳細へ遷移 / 行内リンクは本来の遷移先へ。CSP を enforce したブラウザで Stimulus 移行が効いていることの回帰ガード |
 | System spec | CSP 違反（`:js`） | ログイン〜Turbo 遷移でブラウザログに CSP 違反が出ない（Turbo のプログレスバー `<style>` が nonce で許可されることの回帰ガード）。ログ取得の設定外れで素通りしないよう、既知のメッセージが取得できることも同時に確認する |
+| System spec | セッションのリセット（`:js`） | Capybara の例ごとの `reset!` の後にログインセッションが残らない（Chrome 158 以降向けの一時パッチ `spec/support/capybara_chrome_reset_patch.rb` が Cookie を実際に消していることの確認。パッチと同時に削除する） |
 
 ## spec の文言（`describe` / `it`）の書き方
 
@@ -134,6 +135,8 @@ RSpec の実行中に警告・非推奨警告が出たら、テストが全件�
 | rspec-retry | `:js` System spec のフレーク対策（リトライ） |
 | SimpleCov | 行・分岐カバレッジの計測（可視化のみ。上記「カバレッジの計測」） |
 
+> Capybara 3.40.0 の `reset!` は Chrome 158 以降で拒否される CDP 呼び出し（`Storage.clearDataForOrigin` に `origin: "*"`）をするため、upstream の修正（teamcapybara/capybara#2865）と同じ処理を `spec/support/capybara_chrome_reset_patch.rb` で prepend している（#179）。Capybara を 3.40.0 から上げると読み込み時に失敗するので、そのときにパッチと `spec/system/session_reset_js_spec.rb` を削除する。
+>
 > N+1 の回帰ガードは gem ではなく `spec/support/query_counter.rb`（`ActiveSupport::Notifications` の `sql.active_record` を購読して SQL 本数を数えるヘルパー）で行う。クエリキャッシュにヒットした SQL も数に含め、キャッシュ任せで N+1 を見逃さないようにする。
 >
 > ステータス遷移を業務制約にしたため、`create(:task, status: :completed)` は作成時の検証で弾かれる。途中状態のタスクは FactoryBot の trait（`create(:task, :in_progress)` / `create(:task, :completed)`）で作り、trait 側が許可された遷移を実際に踏む（両アプリ）。
