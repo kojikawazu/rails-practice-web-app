@@ -27,7 +27,7 @@ CI は `.github/workflows/ci.yml` の単一ワークフロー。`push`（main）
 
 | ジョブ | 役割 |
 |--------|------|
-| **Detect changes** | パスフィルターで変更範囲（`code` / `docs` 出力）を 1 か所で判定する |
+| **Detect changes** | パスフィルターで変更範囲（`code` / `docs` / `workflows` 出力）を 1 か所で判定する |
 | **Markdown lint** | リポジトリ全体の markdown を lint（`docs == 'true'` のときのみ） |
 | **Link check** | markdown のリンク切れを検証（変更種別によらず常時） |
 | **actionlint** | workflow を actionlint で検査（`workflows == 'true'` のときのみ） |
@@ -39,32 +39,27 @@ CI は `.github/workflows/ci.yml` の単一ワークフロー。`push`（main）
 
 ### パスフィルターで発火条件を分ける
 
-変更内容に関係のあるジョブだけを動かす（`.claude/rules/github-actions.md`）。`Detect changes` は `dorny/paths-filter` で 2 つの出力を返す。
+変更内容に関係のあるジョブだけを動かす（`.claude/rules/github-actions.md`）。`Detect changes` は `dorny/paths-filter` で 3 つの出力を返す。フィルタの定義は `ci.yml`、代表パスの期待判定は `.github/scripts/verify-path-filters.mjs` が正本で、ここには複製しない。
 
-```yaml
-filters: |
-  code:
-    - 'rails-task-fullstack-web-app/**'
-    - '!rails-task-fullstack-web-app/**/AGENTS.md'
-    - 'rails-task-api-web-app/**'
-    - '!rails-task-api-web-app/**/AGENTS.md'
-    - '.github/workflows/**'
-    - '!.github/workflows/**/AGENTS.md'
-  docs:
-    - '**/*.md'
-    - '.markdownlint-cli2.jsonc'
-    - '.github/workflows/**'
-```
+| 出力 | 判定方式 | 対象 |
+|---|---|---|
+| `code` | **除外リスト** | ドキュメント・ルール（`*.md` / `docs/**` / `.claude/**`）と、markdown 検査の設定ファイル以外のすべて |
+| `docs` | 対象リスト | `*.md` / `docs/**` / `.claude/**`、markdown 検査の設定ファイル、ルートの `package.json` / `package-lock.json` |
+| `workflows` | 対象リスト | `.github/workflows/*.{yml,yaml}` と `Makefile` |
 
-| 変更内容 | 実行されるジョブ |
+| 変更内容 | 実行されるジョブ（常時実行の Detect changes / Link check / Secret scan を除く） |
 |---|---|
-| アプリコード | Test / System（+ アプリ配下の `*.md` を含むなら Markdown lint） |
-| `docs/**` / `README.md` / `CLAUDE.md` / `.claude/**` / `AGENTS.md` | Markdown lint のみ |
-| `.github/workflows/**` | 全ジョブ（ワークフロー自身の検証のため両方に含める） |
+| アプリコード・spec・`Gemfile.lock` | Lint & Security / Test / System / Docker image |
+| `docs/**` / `*.md`（`README.md`・`CLAUDE.md`・`AGENTS.md` など）/ `.claude/**` | Markdown lint |
+| `.github/workflows/*.{yml,yaml}` / `Makefile` | Lint & Security / Test / System / Docker image / actionlint |
+| ルートの `package.json` / `package-lock.json` | Lint & Security / Test / System / Docker image / Markdown lint |
+| 上記以外（`docker-compose.yml`、新しいディレクトリなど） | Lint & Security / Test / System / Docker image |
 
-- `code` は「コードとは何か」を**positive パターンで列挙**する（取りこぼさない安全側）。
-- アプリ・workflow 配下の `AGENTS.md` はルール文書であるため、`code` から明示的に除外する。
-- **ドキュメント変更でも「何も動かさない」にはしない**。markdown lint は軽量なため常に実行し、doc-only の変更でも壊れた markdown を検出できる状態を保つ。
+- `code` は**除外リスト**で書く。対象リストで書くと、新しいディレクトリが増えたときに黙ってテストが走らなくなるため、未知のパスはテスト側へ倒す（#90）。
+- 除外リストには **`predicate-quantifier: every`** が要る。既定の `some` では、否定パターン単体が「それ以外のすべて」に一致し、除外として機能しない。
+- アプリ・workflow 配下の `AGENTS.md` はルール文書だが、`*.md` の除外に含まれるため個別の指定は要らない。
+- 分類が期待どおりかは `Detect changes` の中で `npm run verify:path-filters` が検証する。
+- **ドキュメント変更でも「何も動かさない」にはしない**。軽量な markdown lint を実行し、doc-only の変更でも壊れた markdown を検出できる状態を保つ。
 - 下流ジョブはワークフローレベルの `paths` ではなく **ジョブレベルの `if` でスキップ**する。**スキップされたジョブは required check 上では成功扱い**になるため、ブランチ保護を有効にしても PR が `pending` のままマージ不能になることがない。
 
 ### Markdown lint
