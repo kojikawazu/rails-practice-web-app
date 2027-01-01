@@ -20,7 +20,7 @@
 
 ## CI 方針（GitHub Actions）
 
-CI は `.github/workflows/ci.yml` の単一ワークフロー。`push`（main）と `pull_request` で起動し、`concurrency` で同一 ref の古い実行をキャンセルする。
+CI は `.github/workflows/ci.yml` の単一ワークフロー。`push`（main）と `pull_request` で起動し、`concurrency` で同一 ref の古い実行をキャンセルする。全ジョブに `timeout-minutes`（軽いジョブ 5 分、Rails を動かすジョブ 10 分）を設定し、止まったジョブが既定の 6 時間まで残らないようにする。
 
 ### ジョブ構成
 
