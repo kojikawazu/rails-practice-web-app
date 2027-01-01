@@ -21,6 +21,22 @@
 
 -->
 
+## 2027-01-01 rdoc 8 への更新で psych が Gemfile.lock から外れ、bundler-audit が緑のまま脆弱な版に戻るところだった
+
+### 概要
+
+`bundler-audit` の検出を消すために rdoc を 8 に上げると、同じく検出されていた psych が `Gemfile.lock` から外れた。この状態で検査は `No vulnerabilities found` になるが、実際に使われるのは Ruby 同梱の psych 5.1.2 で、元の 5.3.1 より古く脆弱性も残っていた。コミット前の差分確認で気づき、Gemfile に psych を明示して直した。
+
+### 詳細
+
+- 何が起きたか: #189 で、psych を 5.5 系へ上げた後に `bundle lock --update rdoc` で rdoc を 7.2.0 から 8.2.0 に上げた。lockfile の差分では psych が更新ではなく削除になっていた。`bundle exec ruby -e 'require "psych"; puts Psych::VERSION'` を実行すると 5.1.2 だった。psych を外した lockfile を `bundler-audit` にかけると検出は 0 件で、5.1.2 と書いた lockfile では 3 件検出された。main には入っていない。
+- なぜ起きたか（根本原因）: psych は rdoc 7 の依存として lockfile に載っていただけで、Gemfile には書いていなかった。rdoc 8 は psych への依存を外したため、Bundler の解決結果から psych が消えた。psych は Ruby に同梱される default gem なので、lockfile に無くても `require` は成功し、同梱版が黙って使われる。一方 `bundler-audit` は lockfile に載った gem しか検査しない。このため「検出が消えた」ことと「直った」ことが一致しなかった。
+- 教訓 / 次からどうする:
+  - 脆弱性対応で gem を更新したら、`git diff -U0 Gemfile.lock` でバージョンの変化だけでなく、**消えた gem** も確認する。検出されていた gem が消えていたら、直ったとはみなさない。
+  - 消えた gem が Ruby の default gem かどうかを `gem list <名前>` の `default:` 表示で確かめる。default gem なら、`bundle exec ruby -e` で実際に読み込まれるバージョンを出し、修正版以上かを確かめる。
+  - 同梱版が修正版より古ければ、Gemfile に下限付きで明示し（`gem "psych", ">= 5.5.4"`）、明示した理由と削除してよい条件をコメントに書く。
+- 関連: #189 / PR #190、#193、両アプリの `Gemfile`（psych のコメント）、`docs/09-architecture-specification.md`（技術スタックの「YAML パーサ」）、`.claude/rules/testing.md`（「検出の確かめ方」）、2026-12-12 のエントリ「Dependabot のアラートを全部直せば CI の bundler-audit が通ると見積もり、作業範囲を読み違えた」
+
 ## 2026-12-12 Chrome 158 で Capybara 3.40.0 の reset! が失敗し、main の CI が赤いまま Dependabot の PR が溜まっていた
 
 ### 概要
