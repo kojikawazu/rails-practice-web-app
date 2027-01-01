@@ -39,7 +39,7 @@
 - System spec のうち **Turbo 必須の挙動**（確認画面遷移・`turbo_confirm` ダイアログ）は `:js` タグを付け、**Capybara + Selenium（headless Chrome）**で駆動する（`rspec --tag js`）。
   - これらは「Turbo Drive 退行（確認画面に遷移できなくなる）」の**回帰ガード**が目的。
 - それ以外の System spec は高速な `rack_test` で駆動する。
-- 実ブラウザ駆動はフレークしやすいため、`:js` には **rspec-retry**（リトライ）を適用する。
+- **リトライは使わない。** 以前は `rspec-retry` で `:js` の失敗を吸収していたが、Chrome の漏洩パスワードの警告がクリックを遮るという原因が隠れていた（#192）。この警告は `spec/support/capybara.rb` の設定で止めている。`:js` が不安定になったら、リトライを戻さずに原因を調べる。
 
 ### テストデータと DB クリーンアップ
 
