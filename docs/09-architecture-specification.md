@@ -58,6 +58,7 @@ APIクライアント → Rails（Router → Controller → Service → Model（
 | ORM | ActiveRecord（Rails 標準。DB アダプタは `pg`） |
 | オブジェクトストレージ | MinIO（S3 互換。フルスタック版の Active Storage バックエンド） |
 | 画像処理 | image_processing 2.x + mini_magick（ImageMagick）。フルスタック版の Active Storage variant（サムネイル）のみで使う。image_processing 2.0 から mini_magick は任意依存になったため Gemfile に明示している。API 版は画像を扱わないため入れていない |
+| YAML パーサ | psych 5.5.4 以上。Gemfile に明示している。rdoc 8 が psych への依存を外したため、明示しないと Ruby 同梱の古い psych が使われる。bundler-audit は `Gemfile.lock` に載った gem しか検査しないので、その状態の脆弱性は検出されない |
 | コンテナ | Docker / Docker Compose |
 | テスト | RSpec, FactoryBot, Shoulda Matchers |
 | 認証 | has_secure_password（bcrypt） |
