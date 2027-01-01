@@ -140,6 +140,20 @@ lint-links: node_modules ## リンク切れチェック（リポジトリ内の�
 actionlint: ## GitHub Actions workflow の検査（actionlint + shellcheck, Docker, CI と同一バージョン・同一コマンド）
 	docker run --rm -v "$(CURDIR)":/repo -w /repo rhysd/actionlint:$(ACTIONLINT_VERSION) -color
 
+# 本番用 Dockerfile の検証（CI の Docker image ジョブも同じ target を使う）。
+# ビルドが通るだけでは、起動時や実行時に必要なものの欠けは分からない（#183）ため、
+# production での起動（eager load）と、fullstack はサムネイル生成までイメージの中で確かめる。
+# DB には接続しない。SECRET_KEY_BASE_DUMMY は master.key なしで起動するための Rails の仕組み。
+DOCKER_CHECK_IMAGE = $(APP):check
+DOCKER_CHECK_RUN   = docker run --rm -e SECRET_KEY_BASE_DUMMY=1 $(DOCKER_CHECK_IMAGE)
+.PHONY: docker-check
+docker-check: ## 本番用イメージのビルドと動作確認（APP 対象, Docker, CI と同一コマンド）
+	docker build -t $(DOCKER_CHECK_IMAGE) $(APP)
+	$(DOCKER_CHECK_RUN) bin/rails runner 'puts "OK: boot (" + Rails.env + ")"'
+ifeq ($(APP),$(FS))
+	$(DOCKER_CHECK_RUN) bin/rails runner script/verify_image_variants.rb
+endif
+
 # ルートの補助ツール（markdownlint 等）を package-lock.json どおりに入れる。
 # lockfile が更新されたら入れ直す。
 node_modules: package-lock.json

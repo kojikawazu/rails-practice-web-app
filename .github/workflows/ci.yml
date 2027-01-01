@@ -26,7 +26,8 @@ permissions:
 jobs:
   # 変更範囲を1か所で判定する軽量ジョブ。
   # 変更内容に関係のあるジョブだけを動かすための入口（.claude/rules/github-actions.md）。
-  #   code=true  -> 静的解析・セキュリティ検査（lint-security）とテスト（test / system-js）を実行する
+  #   code=true  -> 静的解析・セキュリティ検査（lint-security）とテスト（test / system-js）、
+  #                イメージの検証（docker-image）を実行する
   #   docs=true  -> markdown lint を実行する
   #   workflows=true -> actionlint を実行する
   # 判定に関係なく常に実行するジョブ: secret-scan / link-check（理由は各ジョブのコメント）。
@@ -116,7 +117,7 @@ jobs:
           {
             echo "| 判定 | 値 | 起動するジョブ |"
             echo "|---|---|---|"
-            echo "| code | ${{ steps.code.outputs.code }} | Lint & Security / Test / System (:js) |"
+            echo "| code | ${{ steps.code.outputs.code }} | Lint & Security / Test / System (:js) / Docker image |"
             echo "| docs | ${{ steps.docs.outputs.docs }} | Markdown lint |"
             echo "| workflows | ${{ steps.workflows.outputs.workflows }} | actionlint |"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -371,3 +372,25 @@ jobs:
       - name: RSpec (:js system specs)
         working-directory: rails-task-fullstack-web-app
         run: bundle exec rspec --tag js
+
+  # 本番用 Dockerfile の検証（#201）。デプロイはしないため push はしない。
+  # ビルドだけでは、実行時に呼び出す OS パッケージの欠けが分からない（#183 は ImageMagick が無くても
+  # ビルドが通っていた）。イメージの中で起動とサムネイル生成まで行う（中身は Makefile の docker-check）。
+  # Dockerfile はアプリ全体をコピーして起動するため、Dockerfile だけでなくコード変更全般で動かす。
+  docker-image:
+    name: Docker image (${{ matrix.app }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [rails-task-fullstack-web-app, rails-task-api-web-app]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build and verify image
+        env:
+          APP: ${{ matrix.app }}
+        run: make docker-check APP="$APP"
