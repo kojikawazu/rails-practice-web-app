@@ -11,6 +11,7 @@
   - [Link check](#link-check)
   - [actionlint](#actionlint)
   - [テストマトリクスと :js ジョブ](#テストマトリクスと-js-ジョブ)
+  - [Docker image](#docker-image)
   - [依存の更新（Dependabot）](#依存の更新dependabot)
 - [ローカルインフラ（docker-compose）](#ローカルインフラdocker-compose)
 - [Makefile（タスクランナー）](#makefileタスクランナー)
@@ -24,16 +25,17 @@ CI は `.github/workflows/ci.yml` の単一ワークフロー。`push`（main）
 
 ### ジョブ構成
 
-4 ジョブで構成する。
-
 | ジョブ | 役割 |
 |--------|------|
 | **Detect changes** | パスフィルターで変更範囲（`code` / `docs` 出力）を 1 か所で判定する |
 | **Markdown lint** | リポジトリ全体の markdown を lint（`docs == 'true'` のときのみ） |
 | **Link check** | markdown のリンク切れを検証（変更種別によらず常時） |
 | **actionlint** | workflow を actionlint で検査（`workflows == 'true'` のときのみ） |
+| **Secret scan** | 鍵ファイル（`*.key` / `*.pem`）が追跡されていないことを検証（変更種別によらず常時） |
+| **Lint & Security (${{ matrix.app }})** | 両アプリで RuboCop / bundler-audit / Brakeman / Zeitwerk を実行（`code == 'true'` のときのみ） |
 | **Test (${{ matrix.app }})** | 両アプリで RSpec を実行（`code == 'true'` のときのみ） |
 | **System (:js, headless Chrome)** | フルスタック版の `:js` System spec を実行（`code == 'true'` のときのみ） |
+| **Docker image (${{ matrix.app }})** | 両アプリの本番用イメージをビルドし、起動とサムネイル生成を検証（`code == 'true'` のときのみ） |
 
 ### パスフィルターで発火条件を分ける
 
@@ -98,6 +100,15 @@ filters: |
 - **System (:js) ジョブ**はフルスタック版のみ（`working-directory` 固定）。headless Chrome で `bundle exec rspec --tag js` を実行し、Turbo 退行の回帰ガードとする（Selenium が不要な API 版には無い）。
 - Ruby バージョンは各アプリの `.ruby-version`、依存は `bundler-cache: true` でキャッシュする。
 
+### Docker image
+
+- 両アプリの本番用 `Dockerfile` を **ビルドし、イメージの中で動かして**検証する（`make docker-check`。CI とローカルは同一コマンド）。push・デプロイはしない。
+- **ビルドの成功だけを見ない**。ImageMagick のように実行時に呼び出す OS パッケージは、欠けていてもビルドが通る（#183）。
+  - 両アプリ: `bin/rails runner` で production として起動する（eager load で全クラスを読み込む）。
+  - フルスタック版: `script/verify_image_variants.rb` で、許可している全画像形式（`Task::IMAGE_CONTENT_TYPES`）を Active Storage の変換処理に通す。許可形式を増やすと検査対象も増える。
+- **DB には接続しない**。DB を使う動作は Test / System ジョブが検証する。このため `bin/docker-entrypoint` の `db:prepare` と、Thruster 経由のサーバー起動（`CMD`）は検証の範囲外。
+- `Dockerfile` はアプリ全体をコピーして起動するため、`Dockerfile` の変更に限らず `code` 判定で動かす。
+
 ### 依存の更新（Dependabot）
 
 - `.github/dependabot.yml` で、**GitHub Actions**（workflows の `uses:`）と**ルートの npm**（markdownlint-cli2 / remark-cli / remark-validate-links / picomatch / js-yaml）の更新 PR を毎週月曜 09:00（JST）に作る。
@@ -129,11 +140,11 @@ filters: |
 | DB | `db-setup` / `migrate` / `db-prepare` / `db-reset` / `seed` |
 | 実行 | `server` / `console` |
 | テスト | `test`（RSpec） / `test-js`（`:js`、fullstack のみ） / `test-all`（両アプリ） |
-| 品質 | `lint` / `lint-fix`（RuboCop） / `lint-md` / `lint-md-fix`（markdownlint） / `lint-links`（リンク切れ） / `actionlint`（workflow の検査） / `security`（bundler-audit + Brakeman） / `ci` / `ci-all` |
+| 品質 | `lint` / `lint-fix`（RuboCop） / `lint-md` / `lint-md-fix`（markdownlint） / `lint-links`（リンク切れ） / `actionlint`（workflow の検査） / `docker-check`（本番用イメージの検証） / `security`（bundler-audit + Brakeman） / `ci` / `ci-all` |
 
 > ローカル CI（`make ci`）と GitHub Actions の Test ジョブは同等のチェックを意図する。push 前にローカルで揃えられる。
 
 ## デプロイについて
 
 - **本番デプロイは行わない。CD パイプラインは存在しない。**
-- 各アプリ直下の `Dockerfile` / `config/deploy.yml`（Kamal）は `rails new` が生成した**本番デプロイ用テンプレートで、本プロジェクトでは未使用**。Vercel / Cloud Run / Artifact Registry 等の外部ホスティングは使わない。
+- 各アプリ直下の `Dockerfile` / `config/deploy.yml`（Kamal）は `rails new` が生成した**本番デプロイ用テンプレートで、本プロジェクトではデプロイに使わない**（`Dockerfile` は壊れたまま放置しないよう、CI でビルドと起動だけ検証する）。Vercel / Cloud Run / Artifact Registry 等の外部ホスティングは使わない。

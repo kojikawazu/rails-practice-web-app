@@ -170,6 +170,7 @@ GitHub Actions（`.github/workflows/ci.yml`）で、`main` への push と全 PR
 | `Lint & Security (matrix)` | 両アプリで RuboCop + bundler-audit（`check --update`）+ Brakeman + Zeitwerk（`bin/zeitwerk-check`。eager load の検査を、警告も失敗として実行） | コード変更時 |
 | `Test (matrix)` | 両アプリで RSpec（`bundle exec rspec`）。行・分岐カバレッジをジョブサマリーに表示し、HTML レポートを artifact に残す（最低ラインで落とさない） | コード変更時 |
 | `System (:js)` | フルスタック版の JS system spec（`rspec --tag js`、headless Chrome） | コード変更時 |
+| `Docker image (matrix)` | 両アプリの本番用 `Dockerfile` をビルドし、イメージの中で production として起動できるかを検証。フルスタック版は全許可形式のサムネイル生成まで確かめる（`make docker-check`。push・デプロイはしない） | コード変更時 |
 
 ランナーは全ジョブ `ubuntu-latest` で、OS の版は固定しません。GitHub が `ubuntu-latest` の版を切り替える前に、新しい版で全ジョブが通ることを確かめます（理由と手順は `ci.yml` のコメント）。
 
@@ -187,6 +188,7 @@ make ci            # ローカル CI 一括（rubocop + security + zeitwerk + te
 make lint-md       # markdownlint（CI と同一バージョン・同一設定。初回は npm ci を自動実行。自動修正は make lint-md-fix）
 make actionlint    # GitHub Actions workflow の検査（Docker。CI と同一バージョン・同一コマンド）
 make lint-links    # リンク切れチェック（リポジトリ内のリンクのみ。CI と同一バージョン・同一設定）
+make docker-check  # 本番用イメージのビルドと動作確認（Docker。CI と同一コマンド。APP= で切替）
 ```
 
 `make` を使わない場合の素のコマンド:
@@ -199,7 +201,7 @@ bundle exec rspec                             # 通常スイート（JS 除外�
 bundle exec rspec --tag js                    # JS system spec（要 Chrome）
 ```
 
-> ドキュメントのみの変更（`docs/**` / `**.md` / `.claude/**` / `AGENTS.md` 等）では、`Detect changes` が `code=false` と判定し、重い `Test` / `System` ジョブを **`if` 条件でスキップ**します。`paths-ignore` と違いワークフロー自体は起動するため、スキップされたジョブは required check 上で成功扱いとなり、ブランチ保護を有効にしてもマージがブロックされません。
+> ドキュメントのみの変更（`docs/**` / `**.md` / `.claude/**` / `AGENTS.md` 等）では、`Detect changes` が `code=false` と判定し、重い `Test` / `System` / `Docker image` などのジョブを **`if` 条件でスキップ**します。`paths-ignore` と違いワークフロー自体は起動するため、スキップされたジョブは required check 上で成功扱いとなり、ブランチ保護を有効にしてもマージがブロックされません。
 >
 > 判定は**除外リスト方式**です（ドキュメント・ルール以外はすべてコード扱い）。`Makefile` や `docker-compose.yml`、将来追加するディレクトリなど**未知のパスはテスト側へ倒れる**ため、「列挙し忘れて黙ってテストが走らない」状態になりません。代表パスの期待判定は `.github/scripts/verify-path-filters.mjs` が正本で、`Detect changes` ジョブ内で検証しています。
 
