@@ -91,6 +91,7 @@ RSpec の実行中に警告・非推奨警告が出たら、テストが全件�
 | System spec | CSP 違反（`:js`） | ログイン〜Turbo 遷移でブラウザログに CSP 違反が出ない（Turbo のプログレスバー `<style>` が nonce で許可されることの回帰ガード）。ログ取得の設定外れで素通りしないよう、既知のメッセージが取得できることも同時に確認する |
 | System spec | 漏洩パスワードの警告（`:js`） | 漏洩済みの認証情報でログインした後も、ボタンのクリックがページに届く（Chrome の警告ダイアログを `spec/support/capybara.rb` の設定で止めていることの回帰ガード。#192） |
 | System spec | セッションのリセット（`:js`） | Capybara の例ごとの `reset!` の後にログインセッションが残らない（Chrome 158 以降向けの一時パッチ `spec/support/capybara_chrome_reset_patch.rb` が Cookie を実際に消していることの確認。パッチと同時に削除する） |
+| System spec | 画面遷移中の要素の確認（`:js`） | 調べていた要素が遷移で無くなったときの Chrome のエラーを、Capybara が探し直して成功する。ほかの `UnknownError` はそのまま失敗する（`spec/support/selenium_detached_node_patch.rb` の確認。パッチと同時に削除する。#203） |
 
 ## spec の文言（`describe` / `it`）の書き方
 
@@ -136,6 +137,8 @@ RSpec の実行中に警告・非推奨警告が出たら、テストが全件�
 | SimpleCov | 行・分岐カバレッジの計測（可視化のみ。上記「カバレッジの計測」） |
 
 > Capybara 3.40.0 の `reset!` は Chrome 158 以降で拒否される CDP 呼び出し（`Storage.clearDataForOrigin` に `origin: "*"`）をするため、upstream の修正（teamcapybara/capybara#2865）と同じ処理を `spec/support/capybara_chrome_reset_patch.rb` で prepend している（#179）。Capybara を 3.40.0 から上げると読み込み時に失敗するので、そのときにパッチと `spec/system/session_reset_js_spec.rb` を削除する。
+>
+> 画面遷移と要素の確認が重なると、ChromeDriver は `StaleElementReferenceError` の代わりに `UnknownError`（`Node with given id does not belong to the document`）を返すことがあり、Capybara はこれをやり直さない。`spec/support/selenium_detached_node_patch.rb` で、この文言のものだけを `StaleElementReferenceError` に読み替えている（#203）。
 >
 > N+1 の回帰ガードは gem ではなく `spec/support/query_counter.rb`（`ActiveSupport::Notifications` の `sql.active_record` を購読して SQL 本数を数えるヘルパー）で行う。クエリキャッシュにヒットした SQL も数に含め、キャッシュ任せで N+1 を見逃さないようにする。
 >
