@@ -5,8 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# 古い実行のキャンセルは PR だけで行う（同じ PR に続けて push したとき）。
+# main では実行ごとに別のグループ（run_id）にし、マージごとに最後まで実行する。まとめると、コード変更の直後に
+# ドキュメントだけの変更をマージしたとき、コード側のテストが main で一度も完了しないまま最新の実行が成功になる。
+# cancel-in-progress を main で false にするだけでは、待機できる実行が 1 つまでのため 3 連続のマージで欠ける。
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
