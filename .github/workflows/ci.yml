@@ -19,6 +19,10 @@ permissions:
 # 通ることを確かめてから移行を迎える（Ubuntu 26.04 は #160 で確認済み）。
 # その検証中は actionlint が新しいラベルを unknown として落とすことがある（ubuntu-26.04 は
 # actionlint 1.7.12 で未対応。rhysd/actionlint#682）。これはラベル名の検査で、OS 上の動作とは無関係。
+#
+# timeout-minutes は全ジョブに書く。省略すると、ランナー側の不調などで止まったジョブが既定の 6 時間まで残る。
+# ワークフロー全体の既定値は指定できないため、ジョブを追加するときも書く。
+# 値は実績（最長 2 分弱）に余裕を持たせ、軽いジョブは 5 分、Rails を動かすジョブは 10 分とする。
 jobs:
   # 変更範囲を1か所で判定する軽量ジョブ。
   # 変更内容に関係のあるジョブだけを動かすための入口（.claude/rules/github-actions.md）。
@@ -35,6 +39,7 @@ jobs:
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       code: ${{ steps.code.outputs.code }}
       docs: ${{ steps.docs.outputs.docs }}
@@ -123,6 +128,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
@@ -150,6 +156,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
@@ -165,6 +172,7 @@ jobs:
   link-check:
     name: Link check
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
@@ -187,6 +195,7 @@ jobs:
   secret-scan:
     name: Secret scan
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
@@ -212,6 +221,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -259,6 +269,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -326,6 +337,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16
