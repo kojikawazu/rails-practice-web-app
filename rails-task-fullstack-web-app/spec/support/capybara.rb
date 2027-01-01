@@ -20,9 +20,15 @@ RSpec.configure do |config|
   #
   # CSP 違反はブラウザのコンソールに出るだけで、ページ操作は成功してしまう（例外にならない）。
   # spec から検出できるよう、ブラウザログ（goog:loggingPrefs）を取得可能にしておく。
+  #
+  # Chrome の漏洩パスワード検知は無効にする（#192）。spec のメールアドレスと "password123" の組には漏洩済みと
+  # 判定されるものがあり、ログインの少し後に出る警告ダイアログが、閉じるまでページへのクリックを遮る。
+  # 判定は非同期でブラウザにつき 1 回だけ出るため、「ボタンを押しても遷移しない」失敗が実行ごとに違う
+  # example で起きる。効いていることは spec/system/password_leak_dialog_js_spec.rb で確かめる。
   config.before(:each, type: :system, js: true) do
     driven_by :selenium, using: :headless_chrome do |options|
       options.logging_prefs = { browser: "ALL" }
+      options.add_preference("profile.password_manager_leak_detection", false)
     end
   end
 

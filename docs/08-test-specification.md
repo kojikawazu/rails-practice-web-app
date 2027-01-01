@@ -89,6 +89,7 @@ RSpec の実行中に警告・非推奨警告が出たら、テストが全件�
 | System spec | 削除確認（`:js`） | `turbo_confirm` ダイアログの承認/キャンセル挙動 |
 | System spec | 一覧の行クリック（`:js`） | 行クリックで詳細へ遷移 / 行内リンクは本来の遷移先へ。CSP を enforce したブラウザで Stimulus 移行が効いていることの回帰ガード |
 | System spec | CSP 違反（`:js`） | ログイン〜Turbo 遷移でブラウザログに CSP 違反が出ない（Turbo のプログレスバー `<style>` が nonce で許可されることの回帰ガード）。ログ取得の設定外れで素通りしないよう、既知のメッセージが取得できることも同時に確認する |
+| System spec | 漏洩パスワードの警告（`:js`） | 漏洩済みの認証情報でログインした後も、ボタンのクリックがページに届く（Chrome の警告ダイアログを `spec/support/capybara.rb` の設定で止めていることの回帰ガード。#192） |
 | System spec | セッションのリセット（`:js`） | Capybara の例ごとの `reset!` の後にログインセッションが残らない（Chrome 158 以降向けの一時パッチ `spec/support/capybara_chrome_reset_patch.rb` が Cookie を実際に消していることの確認。パッチと同時に削除する） |
 
 ## spec の文言（`describe` / `it`）の書き方
@@ -98,7 +99,7 @@ RSpec の実行中に警告・非推奨警告が出たら、テストが全件�
 - **`it` は日本語の仕様文にする**。「何が起きるか」に加え、**非自明なら「なぜそうするか」まで書く**（例: `"他ユーザーのタスク詳細は、403 ではなく 404 を返して存在自体を秘匿する"`）。
 - **`"returns http success"` のような実装なぞりを書かない**。`have_http_status(:success)` を読めば分かることを繰り返さない。
 - **`describe` は HTTP メソッドとパスを残し、日本語の括弧書きを添える**（例: `"POST /projects/:project_id/tasks/confirm（新規の確認画面）"`）。パスはルーティングとの対応を追う手がかりになるため消さない。
-- **意図の説明に `#` コメントを使わない。** 意図は `it` の文言で表現する。`#` コメントを使うのは、**テストの意図ではなくテスト機構の都合**を書くときに限る（`:js` を付けた理由、リトライの根拠、`fixture_file_upload` の前提など）。詳細は `.claude/rules/testing.md` の「system spec の学習上重要な境界」。
+- **意図の説明に `#` コメントを使わない。** 意図は `it` の文言で表現する。`#` コメントを使うのは、**テストの意図ではなくテスト機構の都合**を書くときに限る（`:js` を付けた理由、固定時間待つ根拠、`fixture_file_upload` の前提など）。詳細は `.claude/rules/testing.md` の「system spec の学習上重要な境界」。
 
 > この方針は request spec / scenario spec / system spec に適用する。model spec は Shoulda Matchers の 1 行 matcher（`it { is_expected.to validate_presence_of(:title) }`）が自己説明的なため、無理に文章化しない。
 
@@ -132,7 +133,6 @@ RSpec の実行中に警告・非推奨警告が出たら、テストが全件�
 | Faker | ダミーデータ生成 |
 | Shoulda Matchers | バリデーション・関連付けのマッチャー |
 | Capybara + Selenium | System spec（`:js` は headless Chrome、フルスタック版のみ） |
-| rspec-retry | `:js` System spec のフレーク対策（リトライ） |
 | SimpleCov | 行・分岐カバレッジの計測（可視化のみ。上記「カバレッジの計測」） |
 
 > Capybara 3.40.0 の `reset!` は Chrome 158 以降で拒否される CDP 呼び出し（`Storage.clearDataForOrigin` に `origin: "*"`）をするため、upstream の修正（teamcapybara/capybara#2865）と同じ処理を `spec/support/capybara_chrome_reset_patch.rb` で prepend している（#179）。Capybara を 3.40.0 から上げると読み込み時に失敗するので、そのときにパッチと `spec/system/session_reset_js_spec.rb` を削除する。
