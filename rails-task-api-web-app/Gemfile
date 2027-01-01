@@ -20,6 +20,12 @@ gem "solid_cache"
 gem "solid_queue"
 gem "solid_cable"
 
+# YAML パーサ。Rails や i18n が使うが、Gemfile.lock の gem からは依存されていない（rdoc 8 が依存を外した）。
+# 明示しないと Ruby 同梱の古い psych（3.3.14 では 5.1.2）が使われ、既知の脆弱性が残る。
+# bundler-audit は Gemfile.lock に載った gem しか検査しないため、その状態でも検出されない。
+# Ruby 同梱の psych が 5.5.4 以上になったら、この行は削除できる。
+gem "psych", ">= 5.5.4"
+
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
